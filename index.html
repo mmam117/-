@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ja" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Utils & Mini Games Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <style>
+        :root {
+            --neon-blue: #3b82f6; --neon-purple: #a855f7; --neon-green: #10b981;
+            --glass-bg: rgba(15, 23, 42, 0.7); --glass-border: rgba(168, 85, 247, 0.3);
+        }
+        body {
+            background: linear-gradient(135deg, #020617 0%, #2e1065 50%, #082f49 100%);
+            background-size: 200% 200%; animation: gradientMove 15s ease infinite;
+            color: #ffffff; font-family: 'Inter', 'Segoe UI', sans-serif;
+            margin: 0; height: 100vh; overflow: hidden; display: flex;
+        }
+        @keyframes gradientMove { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        /* スクロールバー装飾 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background: var(--neon-purple); border-radius: 4px; }
+
+        /* サイドバー */
+        .sidebar {
+            width: 280px; background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(20px);
+            border-right: 1px solid var(--glass-border); display: flex; flex-direction: column;
+            transition: 0.3s; z-index: 1000;
+        }
+        .sidebar-header { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .menu-category { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin: 15px 20px 5px; font-weight: bold; }
+        .menu-item {
+            padding: 10px 20px; color: #cbd5e1; cursor: pointer; transition: 0.2s;
+            display: flex; align-items: center; gap: 10px; border-left: 3px solid transparent;
+        }
+        .menu-item:hover { background: rgba(255,255,255,0.05); color: #fff; }
+        .menu-item.active { background: rgba(168, 85, 247, 0.15); color: #fff; border-left-color: var(--neon-purple); font-weight: bold; }
+
+        /* メインコンテンツ */
+        .main-content { flex-grow: 1; padding: 30px; overflow-y: auto; position: relative; }
+        .tool-pane { display: none; animation: fadeIn 0.4s ease; max-width: 900px; margin: 0 auto; }
+        .tool-pane.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ガラスカード汎用 */
+        .glass-card {
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            border-radius: 16px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* フォーム部品 */
+        .form-control, .form-select { background: rgba(0,0,0,0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #fff !important; }
+        .form-control:focus { border-color: var(--neon-blue) !important; box-shadow: 0 0 10px rgba(59, 130, 246, 0.3) !important; }
+        
+        .result-box { background: rgba(0,0,0,0.5); padding: 15px; border-radius: 8px; border-left: 4px solid var(--neon-blue); position: relative; word-break: break-all; margin-top: 15px; }
+        .copy-btn { position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.1); border: none; color: #fff; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8rem; transition: 0.2s; }
+        .copy-btn:hover { background: var(--neon-blue); }
+
+        .btn-action { background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple)); border: none; color: white; padding: 10px 20px; border-radius: 8px; font-weight: bold; transition: 0.3s; }
+        .btn-action:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(168, 85, 247, 0.4); }
+
+        /* ミニゲーム用 */
+        .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+        .game-card { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: 0.3s; }
+        .game-card:hover { border-color: var(--neon-purple); background: rgba(168,85,247,0.1); transform: translateY(-5px); }
+        .game-icon { font-size: 2.5rem; margin-bottom: 10px; color: var(--neon-blue); }
+        #game-play-area { position: absolute; top:0; left:0; width:100%; height:100%; background:rgba(2,6,23,0.95); z-index: 2000; display:none; flex-direction:column; }
+        
+        /* コピー通知トースト */
+        .toast-msg { position: fixed; bottom: 20px; right: 20px; background: var(--neon-green); color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: bold; opacity: 0; transition: 0.3s; z-index: 9999; transform: translateY(20px); pointer-events: none;}
+        .toast-msg.show { opacity: 1; transform: translateY(0); }
+
+        /* スマホ用トグル */
+        .mobile-toggle { display: none; position: fixed; bottom: 20px; left: 20px; z-index: 3000; background: var(--neon-purple); border: none; width: 50px; height: 50px; border-radius: 50%; color: white; font-size: 1.5rem; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -280px; height: 100%; }
+            .sidebar.open { left: 0; }
+            .mobile-toggle { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+<button class="mobile-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <h4 class="fw-bold text-transparent" style="background: linear-gradient(90deg, #60a5fa, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent;"><i class="fa-solid fa-toolbox"></i> Web Utils Pro</h4>
+    </div>
+    <div class="overflow-auto flex-grow-1 pb-4">
+        <div class="menu-category">Text & Code</div>
+        <div class="menu-item active" onclick="nav('t-counter', this)"><i class="fa-solid fa-calculator w-20px"></i> 文字数カウンター</div>
+        <div class="menu-item" onclick="nav('t-case', this)"><i class="fa-solid fa-font"></i> 大文字・小文字変換</div>
+        <div class="menu-item" onclick="nav('t-json', this)"><i class="fa-solid fa-code"></i> JSONフォーマッター</div>
+        <div class="menu-item" onclick="nav('t-regex', this)"><i class="fa-solid fa-magnifying-glass"></i> 正規表現テスター</div>
+        <div class="menu-item" onclick="nav('t-markdown', this)"><i class="fa-brands fa-markdown"></i> Markdownプレビュー</div>
+        <div class="menu-item" onclick="nav('t-dummy', this)"><i class="fa-solid fa-align-left"></i> ダミーテキスト生成</div>
+
+        <div class="menu-category">Security & Network</div>
+        <div class="menu-item" onclick="nav('t-pass', this)"><i class="fa-solid fa-key"></i> パスワード生成＆解析</div>
+        <div class="menu-item" onclick="nav('t-hash', this)"><i class="fa-solid fa-shield-halved"></i> ハッシュ生成(SHA)</div>
+        <div class="menu-item" onclick="nav('t-uuid', this)"><i class="fa-solid fa-fingerprint"></i> UUID一括生成</div>
+        <div class="menu-item" onclick="nav('t-env', this)"><i class="fa-solid fa-desktop"></i> 利用環境チェッカー</div>
+        <div class="menu-item" onclick="nav('t-urlparam', this)"><i class="fa-solid fa-link"></i> URLパラメータ解析</div>
+
+        <div class="menu-category">Convert & Encode</div>
+        <div class="menu-item" onclick="nav('t-base64', this)"><i class="fa-solid fa-file-code"></i> Base64 エンコード</div>
+        <div class="menu-item" onclick="nav('t-urlenc', this)"><i class="fa-solid fa-language"></i> URL エンコード</div>
+        <div class="menu-item" onclick="nav('t-baseconv', this)"><i class="fa-solid fa-arrow-right-arrow-left"></i> 進数コンバーター</div>
+        <div class="menu-item" onclick="nav('t-time', this)"><i class="fa-solid fa-clock"></i> UNIX時間変換</div>
+        <div class="menu-item" onclick="nav('t-unit', this)"><i class="fa-solid fa-ruler"></i> 単位コンバーター</div>
+
+        <div class="menu-category">Design & Media</div>
+        <div class="menu-item" onclick="nav('t-color', this)"><i class="fa-solid fa-palette"></i> カラーコード変換</div>
+        <div class="menu-item" onclick="nav('t-grad', this)"><i class="fa-solid fa-fill-drip"></i> CSSグラデーション</div>
+        <div class="menu-item" onclick="nav('t-qr', this)"><i class="fa-solid fa-qrcode"></i> QRコード生成</div>
+        <div class="menu-item" onclick="nav('t-memo', this)"><i class="fa-solid fa-note-sticky"></i> ブラウザメモ帳</div>
+
+        <div class="menu-category text-info">Entertainment</div>
+        <div class="menu-item" onclick="nav('t-games', this)"><i class="fa-solid fa-gamepad"></i> ミニゲーム (10種)</div>
+    </div>
+</div>
+
+<div class="main-content" id="main-content">
+    
+    <div id="t-counter" class="tool-pane active">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-calculator text-info me-2"></i>高機能 文字数カウンター</h3>
+            <textarea id="val-counter" class="form-control mb-3" rows="6" placeholder="テキストを入力するとリアルタイムで計算されます..." oninput="execCounter()"></textarea>
+            <div class="row g-3 text-center">
+                <div class="col-4 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">文字数(空白込)</div><h3 id="res-c-total" class="m-0 text-info">0</h3></div></div>
+                <div class="col-4 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">文字数(空白抜)</div><h3 id="res-c-nospace" class="m-0 text-info">0</h3></div></div>
+                <div class="col-4 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">行数</div><h3 id="res-c-lines" class="m-0 text-info">0</h3></div></div>
+                <div class="col-4 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">段落数</div><h3 id="res-c-paras" class="m-0 text-info">0</h3></div></div>
+                <div class="col-4 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">バイト数(UTF-8)</div><h4 id="res-c-bytes" class="m-0 text-info mt-1">0 B</h4></div></div>
+                <div class="col-8 col-md-9"><div class="result-box mt-0"><div class="small text-muted-light">400字詰め原稿用紙換算</div><h4 id="res-c-paper" class="m-0 text-info mt-1">0 枚と 0 文字</h4></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-case" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-font text-info me-2"></i>大文字・小文字・全角・半角 変換</h3>
+            <textarea id="val-case" class="form-control mb-3" rows="4" placeholder="テキストを入力..."></textarea>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button class="btn-action" onclick="execCase('upper')">大文字 (UPPER)</button>
+                <button class="btn-action" onclick="execCase('lower')">小文字 (lower)</button>
+                <button class="btn-action" onclick="execCase('zen')">全角カタカナへ</button>
+                <button class="btn-action" onclick="execCase('han')">半角ｶﾀｶﾅへ</button>
+            </div>
+            <div class="result-box">
+                <button class="copy-btn" onclick="copyText('res-case')"><i class="fa-solid fa-copy"></i> コピー</button>
+                <div id="res-case" style="white-space: pre-wrap; min-height: 50px;">結果がここに表示されます</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-json" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-code text-info me-2"></i>JSON フォーマッター & バリデーター</h3>
+            <textarea id="val-json" class="form-control mb-3" rows="5" placeholder='{"key": "value"}' oninput="execJson()"></textarea>
+            <div class="d-flex gap-2 mb-3">
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" id="json-minify" onchange="execJson()">
+                    <label class="form-check-label">圧縮 (Minify)</label>
+                </div>
+            </div>
+            <div class="result-box">
+                <button class="copy-btn" onclick="copyText('res-json')"><i class="fa-solid fa-copy"></i> コピー</button>
+                <pre id="res-json" style="max-height: 300px; overflow-y: auto; color: var(--neon-purple); margin:0;">結果がここに表示されます</pre>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-regex" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-magnifying-glass text-info me-2"></i>正規表現テスター (リアルタイム)</h3>
+            <div class="d-flex gap-2 mb-3">
+                <input type="text" id="val-re-pat" class="form-control" placeholder="パターン (例: [0-9]+)" oninput="execRegex()">
+                <input type="text" id="val-re-flag" class="form-control" placeholder="フラグ (例: g, i)" style="width: 100px;" value="g" oninput="execRegex()">
+            </div>
+            <textarea id="val-re-text" class="form-control mb-3" rows="4" placeholder="テスト対象のテキスト" oninput="execRegex()"></textarea>
+            <div class="result-box" id="res-regex">マッチ結果がハイライト表示されます</div>
+        </div>
+    </div>
+
+    <div id="t-markdown" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-brands fa-markdown text-info me-2"></i>Markdown リアルタイムプレビュー</h3>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <textarea id="val-md" class="form-control" style="height: 300px;" placeholder="# 見出し&#10;* リスト1&#10;* リスト2" oninput="execMd()"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <div class="result-box m-0 overflow-auto" id="res-md" style="height: 300px; background: rgba(255,255,255,0.05);">プレビューエリア</div>
+                </div>
+            </div>
+            <div class="mt-3 text-end">
+                <button class="btn-action" onclick="copyText('res-md-html')"><i class="fa-solid fa-code"></i> HTMLコードをコピー</button>
+            </div>
+            <div id="res-md-html" style="display:none;"></div>
+        </div>
+    </div>
+
+    <div id="t-dummy" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-align-left text-info me-2"></i>ダミーテキスト生成</h3>
+            <div class="d-flex gap-3 align-items-center mb-3">
+                <select id="val-dummy-lang" class="form-select" style="width:150px;">
+                    <option value="ja">日本語 (夏目漱石)</option>
+                    <option value="en">English (Lorem)</option>
+                </select>
+                <label>段落数:</label>
+                <input type="number" id="val-dummy-cnt" class="form-control" value="3" min="1" max="50" style="width:80px;">
+                <button class="btn-action" onclick="execDummy()">生成</button>
+            </div>
+            <div class="result-box">
+                <button class="copy-btn" onclick="copyText('res-dummy')"><i class="fa-solid fa-copy"></i> コピー</button>
+                <div id="res-dummy" style="max-height: 250px; overflow-y: auto; white-space: pre-wrap;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-pass" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-key text-info me-2"></i>強力パスワード生成 ＆ 強度解析</h3>
+            <div class="row g-3 align-items-center mb-3">
+                <div class="col-auto"><label>文字数:</label> <span id="lbl-pass-len" class="fw-bold text-info">16</span></div>
+                <div class="col"><input type="range" class="form-range" id="val-pass-len" min="8" max="64" value="16" oninput="document.getElementById('lbl-pass-len').innerText=this.value; execPass()"></div>
+            </div>
+            <div class="d-flex gap-3 mb-3 flex-wrap">
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="chk-num" checked onchange="execPass()"><label>数字 (0-9)</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="chk-sym" checked onchange="execPass()"><label>記号 (!@#...)</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="chk-sim" onchange="execPass()"><label>似た文字を省く (O,0,l,I)</label></div>
+            </div>
+            <div class="result-box d-flex align-items-center justify-content-between">
+                <h3 id="res-pass" class="m-0 text-warning" style="font-family: monospace; word-break: break-all; margin-right:60px!important;"></h3>
+                <button class="copy-btn" onclick="copyText('res-pass')"><i class="fa-solid fa-copy"></i></button>
+            </div>
+            <button class="btn-action mt-3 w-100" onclick="execPass()"><i class="fa-solid fa-rotate"></i> 再生成</button>
+            
+            <div class="mt-4 pt-3 border-top border-secondary">
+                <h5>強度メーター (zxcvbn解析)</h5>
+                <div class="progress-bar-custom mt-2 mb-2"><div id="pass-meter" style="height:100%; width:0%; transition:0.3s; background:red;"></div></div>
+                <div class="small text-muted-light" id="pass-crack-time">解読推定時間: ---</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-hash" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-shield-halved text-info me-2"></i>ハッシュ生成 (SHA)</h3>
+            <textarea id="val-hash" class="form-control mb-3" rows="3" placeholder="文字列を入力するとリアルタイムでハッシュ化されます..." oninput="execHash()"></textarea>
+            <div class="result-box mb-2"><button class="copy-btn" onclick="copyText('res-sha1')"><i class="fa-solid fa-copy"></i></button><div class="small text-muted-light">SHA-1</div><div id="res-sha1" class="text-info font-monospace"></div></div>
+            <div class="result-box mb-2"><button class="copy-btn" onclick="copyText('res-sha256')"><i class="fa-solid fa-copy"></i></button><div class="small text-muted-light">SHA-256</div><div id="res-sha256" class="text-info font-monospace"></div></div>
+            <div class="result-box mb-2"><button class="copy-btn" onclick="copyText('res-sha512')"><i class="fa-solid fa-copy"></i></button><div class="small text-muted-light">SHA-512</div><div id="res-sha512" class="text-info font-monospace"></div></div>
+        </div>
+    </div>
+
+    <div id="t-uuid" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-fingerprint text-info me-2"></i>UUID (v4) 一括生成</h3>
+            <div class="d-flex gap-2 align-items-center mb-3">
+                <label>生成個数:</label>
+                <input type="number" id="val-uuid-cnt" class="form-control" value="5" min="1" max="100" style="width: 100px;">
+                <button class="btn-action" onclick="execUUID()">生成する</button>
+            </div>
+            <div class="result-box">
+                <button class="copy-btn" onclick="copyText('res-uuid')"><i class="fa-solid fa-copy"></i> コピー</button>
+                <div id="res-uuid" class="font-monospace text-info" style="max-height: 250px; overflow-y: auto; white-space: pre-wrap;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-env" class="tool-pane">
+        <div class="glass-card text-center">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-desktop text-info me-2"></i>利用環境チェッカー</h3>
+            <button class="btn-action mb-4" onclick="execEnv()"><i class="fa-solid fa-radar"></i> 情報を取得する</button>
+            <div class="row g-3 text-start" id="res-env" style="display:none;">
+                <div class="col-md-6"><div class="result-box mt-0"><div class="small text-muted-light">IPアドレス (IPv4/IPv6)</div><h4 id="env-ip" class="m-0 text-info"></h4></div></div>
+                <div class="col-md-6"><div class="result-box mt-0"><div class="small text-muted-light">画面解像度</div><h4 id="env-res" class="m-0 text-info"></h4></div></div>
+                <div class="col-12"><div class="result-box mt-0"><div class="small text-muted-light">User-Agent</div><div id="env-ua" class="text-info mt-1"></div></div></div>
+                <div class="col-md-6"><div class="result-box mt-0"><div class="small text-muted-light">言語</div><h5 id="env-lang" class="m-0 text-info"></h5></div></div>
+                <div class="col-md-6"><div class="result-box mt-0"><div class="small text-muted-light">タイムゾーン</div><h5 id="env-tz" class="m-0 text-info"></h5></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-urlparam" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-link text-info me-2"></i>URLパラメータ解析</h3>
+            <p class="small text-muted-light">URLに含まれる「?」以降のパラメータを表形式でわかりやすく分解します。</p>
+            <textarea id="val-urlp" class="form-control mb-3" rows="3" placeholder="https://example.com/page?id=123&name=test" oninput="execUrlParam()"></textarea>
+            <div class="result-box">
+                <div class="small text-muted-light mb-2">ベースURL: <span id="res-urlp-base" class="text-white"></span></div>
+                <table class="table table-dark table-striped table-bordered m-0">
+                    <thead><tr><th>キー (Key)</th><th>値 (Value)</th></tr></thead>
+                    <tbody id="res-urlp-body"><tr><td colspan="2" class="text-center">パラメータがありません</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-base64" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-file-code text-info me-2"></i>Base64 エンコード / デコード</h3>
+            <textarea id="val-b64" class="form-control mb-3" rows="4" placeholder="テキストを入力..."></textarea>
+            <div class="d-flex gap-2 mb-3">
+                <button class="btn-action w-50" onclick="execB64('enc')">エンコード</button>
+                <button class="btn-action w-50" onclick="execB64('dec')">デコード</button>
+            </div>
+            <div class="result-box">
+                <button class="copy-btn" onclick="copyText('res-b64')"><i class="fa-solid fa-copy"></i> コピー</button>
+                <div id="res-b64" style="word-break: break-all; max-height:200px; overflow-y:auto;">結果</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-urlenc" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-language text-info me-2"></i>URL エンコード / デコード</h3>
+            <textarea id="val-urle" class="form-control mb-3" rows="4" placeholder="URLまたは文字列を入力..." oninput="execUrlEnc('enc')"></textarea>
+            <div class="d-flex gap-2 mb-3">
+                <button class="btn-action w-50" onclick="execUrlEnc('enc')">エンコード</button>
+                <button class="btn-action w-50" onclick="execUrlEnc('dec')">デコード</button>
+            </div>
+            <div class="result-box">
+                <button class="copy-btn" onclick="copyText('res-urle')"><i class="fa-solid fa-copy"></i> コピー</button>
+                <div id="res-urle" style="word-break: break-all; max-height:200px; overflow-y:auto;">結果</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-baseconv" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-arrow-right-arrow-left text-info me-2"></i>進数コンバーター (リアルタイム)</h3>
+            <div class="row g-3">
+                <div class="col-md-6"><label>10進数 (Decimal)</label><input type="text" id="val-rad-10" class="form-control" oninput="execRadix(10)"></div>
+                <div class="col-md-6"><label>16進数 (Hex)</label><input type="text" id="val-rad-16" class="form-control text-info fw-bold" oninput="execRadix(16)"></div>
+                <div class="col-md-6"><label>2進数 (Binary)</label><input type="text" id="val-rad-2" class="form-control" oninput="execRadix(2)"></div>
+                <div class="col-md-6"><label>8進数 (Octal)</label><input type="text" id="val-rad-8" class="form-control" oninput="execRadix(8)"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-time" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-clock text-info me-2"></i>UNIX タイムスタンプ変換</h3>
+            <div class="text-center mb-4">
+                <div class="small text-muted-light">現在のUNIXタイム</div>
+                <h2 id="live-epoch" class="text-accent fw-bold" style="letter-spacing: 2px;">0</h2>
+            </div>
+            <div class="d-flex gap-2 align-items-center mb-3">
+                <input type="number" id="val-epoch" class="form-control" placeholder="タイムスタンプを入力..." oninput="execEpoch()">
+                <button class="btn-action" style="white-space:nowrap;" onclick="document.getElementById('val-epoch').value=Math.floor(Date.now()/1000); execEpoch();">現在時刻セット</button>
+            </div>
+            <div class="result-box text-center">
+                <h4 id="res-epoch" class="m-0 text-info">日時が表示されます</h4>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-unit" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-ruler text-info me-2"></i>データ容量 (Byte) コンバーター</h3>
+            <input type="number" id="val-unit" class="form-control mb-3" placeholder="数値を入力..." value="1024" oninput="execUnit()">
+            <div class="row g-2 text-center">
+                <div class="col-6 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">Bytes</div><div id="u-b" class="fw-bold text-info"></div></div></div>
+                <div class="col-6 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">KB</div><div id="u-kb" class="fw-bold text-info"></div></div></div>
+                <div class="col-6 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">MB</div><div id="u-mb" class="fw-bold text-info"></div></div></div>
+                <div class="col-6 col-md-3"><div class="result-box mt-0"><div class="small text-muted-light">GB</div><div id="u-gb" class="fw-bold text-info"></div></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-color" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-palette text-info me-2"></i>カラーコード 相互変換</h3>
+            <div class="row g-3 align-items-end">
+                <div class="col-auto">
+                    <label>ピッカー</label><br>
+                    <input type="color" id="val-col-pick" class="form-control form-control-color" value="#3b82f6" oninput="execColor('pick')" style="height:50px; width:80px; padding:5px;">
+                </div>
+                <div class="col">
+                    <label>HEX</label>
+                    <input type="text" id="val-col-hex" class="form-control font-monospace" value="#3b82f6" oninput="execColor('hex')">
+                </div>
+                <div class="col">
+                    <label>RGB</label>
+                    <input type="text" id="val-col-rgb" class="form-control font-monospace" value="rgb(59, 130, 246)" oninput="execColor('rgb')">
+                </div>
+            </div>
+            <div class="result-box text-center mt-4 p-5" id="res-col-box" style="background-color: #3b82f6; border-color: #fff; transition: background 0.3s;">
+                <h4 id="res-col-text" class="m-0" style="color:#fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8);">プレビュー</h4>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-grad" class="tool-pane">
+        <div class="glass-card">
+            <h3 class="fw-bold mb-3"><i class="fa-solid fa-fill-drip text-info me-2"></i>CSSグラデーション ジェネレーター</h3>
+            <div class="row g-3 mb-3">
+                <div class="col-4">
+                    <label>色 1</label>
+                    <input type="color" id="val-gr-1" class="form-control form-control-color w-100" value="#a855f7" oninput="execGrad()">
+                </div>
+                <div class="col-4">
+                    <label>色 2</label>
+                    <input type="color" id="val-gr-2" class="form-control form-control-color w-100" value="#3b82f6" oninput="execGrad()">
+                </div>
+                <div class="col-4">
+                    <label>角度: <span id="lbl-gr-deg">135</span>°</label>
+                    <input type="range" id="val-gr-deg" class="form-range" min="0" max="360" value="135" oninput="document.getElementById('lbl-gr-deg').innerText=this.value; execGrad()">
+                </div>
+            </div>
+            <div id="res-gr-box" style="height: 150px; border-radius: 12px; background: linear-gradient(135deg, #a855f7, #3b82f6); margin-bottom: 15px; border:1px solid rgba(255,255,255,0.2);"></div>
+            <div class="result-box m-0">
+                <button class="copy-btn" onclick="copyText('res-gr-code')"><i class="fa-solid fa-copy"></i></button>
+                <div id="res-gr-code" class="font-monospace text-info">background: linear-gradient(135deg, #a855f7, #3b82f6);</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-qr" class="tool-pane">
+        <div class="glass-card text-center">
+            <h3 class="fw-bold mb-3 text-start"><i class="fa-solid fa-qrcode text-info me-2"></i>QRコード ジェネレーター</h3>
+            <input type="text" id="val-qr" class="form-control mb-4" placeholder="URLやテキストを入力..." oninput="execQR()">
+            <div id="res-qr-wrap" style="display:inline-block; padding:15px; background:#fff; border-radius:8px; display:none;">
+                <div id="res-qr"></div>
+            </div>
+            <div class="mt-3" id="qr-dl-wrap" style="display:none;">
+                <p class="small text-muted-light">PCの場合は右クリックから保存、スマホの場合は画像を長押しして保存してください。</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="t-memo" class="tool-pane">
+        <div class="glass-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="fw-bold m-0"><i class="fa-solid fa-note-sticky text-info me-2"></i>自動保存 メモ帳</h3>
+                <button class="btn btn-outline-danger btn-sm" onclick="if(confirm('メモを消去しますか？')){document.getElementById('val-memo').value=''; execMemo();}"><i class="fa-solid fa-trash"></i> クリア</button>
+            </div>
+            <textarea id="val-memo" class="form-control" style="height: 400px; background: rgba(0,0,0,0.6)!important; font-size:1.1rem; line-height:1.6;" placeholder="ここに入力した内容はブラウザを閉じても保存されます..." oninput="execMemo()"></textarea>
+            <div class="text-end mt-2 small text-muted-light" id="memo-status">保存されました</div>
+        </div>
+    </div>
+
+    <div id="t-games" class="tool-pane">
+        <div class="glass-card" style="max-width: 1000px;">
+            <h3 class="fw-bold mb-4 text-center text-accent"><i class="fa-solid fa-gamepad"></i> リラックス・ルーム (10種のミニゲーム)</h3>
+            <div class="game-grid">
+                <div class="game-card" onclick="playGame(1)"><i class="fa-solid fa-hand-dots game-icon"></i><h5 class="fw-bold m-0">無限プチプチ</h5></div>
+                <div class="game-card" onclick="playGame(2)"><i class="fa-solid fa-wand-magic-sparkles game-icon" style="color: #60a5fa;"></i><h5 class="fw-bold m-0">禅フロー</h5></div>
+                <div class="game-card" onclick="playGame(3)"><i class="fa-solid fa-star game-icon" style="color: #fde047;"></i><h5 class="fw-bold m-0">スターキャッチ</h5></div>
+                <div class="game-card" onclick="playGame(4)"><i class="fa-solid fa-bell game-icon" style="color: #38bdf8;"></i><h5 class="fw-bold m-0">癒やしチャイム</h5></div>
+                <div class="game-card" onclick="playGame(5)"><i class="fa-solid fa-leaf game-icon" style="color: #4ade80;"></i><h5 class="fw-bold m-0">深呼吸ガイド</h5></div>
+                <div class="game-card" onclick="playGame(6)"><i class="fa-solid fa-cubes game-icon" style="color: #f87171;"></i><h5 class="fw-bold m-0">ネオンブレイク</h5></div>
+                <div class="game-card" onclick="playGame(7)"><i class="fa-solid fa-worm game-icon" style="color: #34d399;"></i><h5 class="fw-bold m-0">ネオンスネーク</h5></div>
+                <div class="game-card" onclick="playGame(8)"><i class="fa-solid fa-clone game-icon" style="color: #fb923c;"></i><h5 class="fw-bold m-0">メモリーマッチ</h5></div>
+                <div class="game-card" onclick="playGame(9)"><i class="fa-solid fa-table-tennis-paddle-ball game-icon" style="color: #e879f9;"></i><h5 class="fw-bold m-0">グローポン</h5></div>
+                <div class="game-card" onclick="playGame(10)"><i class="fa-solid fa-burst game-icon" style="color: #f43f5e;"></i><h5 class="fw-bold m-0">パーティクル</h5></div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div id="game-play-area">
+    <div class="p-3 d-flex justify-content-between align-items-center" style="background: rgba(0,0,0,0.5);">
+        <h5 class="fw-bold m-0 text-accent" id="g-title">Game</h5>
+        <button class="btn btn-outline-danger btn-sm px-3 rounded-pill" onclick="closeGame()"><i class="fa-solid fa-xmark"></i> 終了</button>
+    </div>
+    <div id="g1-ui" class="w-100 h-100 p-4" style="display:none; flex-direction:column; align-items:center;">
+        <h3 class="fw-bold mb-4">Popped: <span id="pop-score" class="text-accent">0</span></h3>
+        <div id="pop-grid" style="display:flex; flex-wrap:wrap; gap:15px; justify-content:center; max-width: 500px;"></div>
+    </div>
+    <div id="g5-ui" style="display:none; width:100%; height:100%; flex-direction:column; justify-content:center; align-items:center;">
+        <div id="breathe-circle" style="width:150px; height:150px; border-radius:50%; background:radial-gradient(circle, var(--neon-purple), var(--neon-blue)); box-shadow:0 0 40px var(--neon-blue); transition:all 4s ease-in-out;"></div>
+        <h2 id="breathe-text" class="mt-5 fw-bold" style="transition:opacity 0.5s;">リラックスして...</h2>
+    </div>
+    <div id="g8-ui" class="w-100 h-100 p-4" style="display:none; flex-direction:column; align-items:center;">
+        <div id="mem-grid" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; width:100%; max-width:400px; margin-top:20px;"></div>
+    </div>
+    <canvas id="g-canvas" style="display:none; width:100%; flex-grow:1; touch-action: none;"></canvas>
+    <h4 id="canvas-score" style="display:none; position:absolute; top:70px; left:20px; z-index:10; pointer-events:none;">Score: <span id="c-score">0</span></h4>
+</div>
+
+<div id="toast" class="toast-msg"><i class="fa-solid fa-check-circle"></i> コピーしました！</div>
+
+<style>
+/* 追加のミニゲーム用スタイル (無限プチプチ / メモリー) */
+.bubble-btn { width: 60px; height: 60px; background: radial-gradient(circle at 30% 30%, #d8b4fe, #9333ea); border-radius: 50%; box-shadow: 0 5px 15px rgba(0,0,0,0.6), inset 0 2px 5px rgba(255,255,255,0.4); cursor: pointer; transition: transform 0.1s; }
+.bubble-btn:active { transform: scale(0.9); }
+.bubble-btn.popped { background: radial-gradient(circle at 50% 50%, #4c1d95, #2e1065); box-shadow: inset 0 5px 10px rgba(0,0,0,0.8); transform: scale(0.85); }
+.mem-card { background: rgba(255,255,255,0.1); border: 1px solid var(--glass-border); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; cursor: pointer; transition: 0.3s; height: 80px;}
+.mem-card.flipped { background: var(--neon-purple); }
+</style>
+
+<script>
+    // ==========================================
+    // UI ナビゲーション制御
+    // ==========================================
+    function nav(targetId, el) {
+        document.querySelectorAll('.tool-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+        document.getElementById(targetId).classList.add('active');
+        el.classList.add('active');
+        if(window.innerWidth <= 768) toggleSidebar(); // スマホなら閉じる
+        
+        // メモ帳の初期読み込み
+        if(targetId === 't-memo') { document.getElementById('val-memo').value = localStorage.getItem('wm_memo') || ''; }
+    }
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    function copyText(id) {
+        const el = document.getElementById(id);
+        const text = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el.value : el.innerText;
+        navigator.clipboard.writeText(text);
+        const t = document.getElementById('toast');
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+
+    // ==========================================
+    // ツール ロジック
+    // ==========================================
+
+    // 1. 文字数
+    function execCounter() {
+        const t = document.getElementById('val-counter').value;
+        document.getElementById('res-c-total').innerText = t.length;
+        document.getElementById('res-c-nospace').innerText = t.replace(/\s/g, '').length;
+        document.getElementById('res-c-lines').innerText = t === '' ? 0 : t.split('\n').length;
+        document.getElementById('res-c-paras').innerText = t === '' ? 0 : t.split(/\n\s*\n/).filter(p=>p.trim()!=='').length;
+        document.getElementById('res-c-bytes').innerText = new Blob([t]).size + ' B';
+        document.getElementById('res-c-paper').innerText = `${Math.ceil(t.length/400)} 枚と ${t.length%400} 文字`;
+    }
+
+    // 2. 大文字小文字
+    function execCase(type) {
+        const t = document.getElementById('val-case').value;
+        let r = t;
+        if(type==='upper') r = t.toUpperCase();
+        if(type==='lower') r = t.toLowerCase();
+        if(type==='zen') r = t.replace(/[A-Za-z0-9!-~]/g, s => String.fromCharCode(s.charCodeAt(0) + 0xFEE0));
+        if(type==='han') r = t.replace(/[Ａ-Ｚａ-ｚ０-９！-～]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0));
+        document.getElementById('res-case').innerText = r || '結果がここに表示されます';
+    }
+
+    // 3. JSON
+    function execJson() {
+        const t = document.getElementById('val-json').value;
+        const res = document.getElementById('res-json');
+        const min = document.getElementById('json-minify').checked;
+        if(!t.trim()) { res.innerText = '結果がここに表示されます'; res.style.color='var(--neon-purple)'; return; }
+        try {
+            const o = JSON.parse(t);
+            res.innerText = min ? JSON.stringify(o) : JSON.stringify(o, null, 4);
+            res.style.color = 'var(--neon-blue)';
+        } catch(e) { res.innerText = '✖ 構文エラー:\n' + e.message; res.style.color = '#ef4444'; }
+    }
+
+    // 4. 正規表現
+    function execRegex() {
+        const p = document.getElementById('val-re-pat').value;
+        const f = document.getElementById('val-re-flag').value;
+        const t = document.getElementById('val-re-text').value;
+        const res = document.getElementById('res-regex');
+        if(!p || !t) return res.innerText = 'マッチ結果がハイライト表示されます';
+        try {
+            const re = new RegExp(p, f);
+            const ms = t.match(re);
+            if(ms) res.innerHTML = ms.map(m => `<span style="background:var(--neon-purple);color:#fff;padding:2px 6px;border-radius:4px;margin:2px;display:inline-block;">${m}</span>`).join('');
+            else res.innerText = 'マッチなし';
+        } catch(e) { res.innerHTML = `<span class="text-danger">${e.message}</span>`; }
+    }
+
+    // 5. Markdown
+    function execMd() {
+        const t = document.getElementById('val-md').value;
+        const html = marked.parse(t);
+        document.getElementById('res-md').innerHTML = html;
+        document.getElementById('res-md-html').innerText = html;
+    }
+
+    // 6. ダミーテキスト
+    function execDummy() {
+        const l = document.getElementById('val-dummy-lang').value;
+        const c = parseInt(document.getElementById('val-dummy-cnt').value) || 1;
+        const ja = "吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。吾輩はここで始めて人間というものを見た。しかもあとで聞くとそれは書生という人間中で一番獰悪な種族であったそうだ。この書生というのは時々我々を捕えて煮て食うという話である。しかしその当時は何という考もなかったから別段恐しいとも思わなかった。";
+        const en = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+        let out = "";
+        for(let i=0; i<c; i++) out += (l==='ja'?ja:en) + "\n\n";
+        document.getElementById('res-dummy').innerText = out.trim();
+    }
+
+    // 7. パスワード
+    function execPass() {
+        const l = document.getElementById('val-pass-len').value;
+        const num = document.getElementById('chk-num').checked;
+        const sym = document.getElementById('chk-sym').checked;
+        const sim = document.getElementById('chk-sim').checked;
+        
+        let chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        if(num) chars += "0123456789";
+        if(sym) chars += "!@#$%^&*()_+~`|}{[]:;?><,./-=";
+        if(sim) chars = chars.replace(/[O0lI1]/g, '');
+        
+        let p = ""; for(let i=0; i<l; i++) p += chars[Math.floor(Math.random()*chars.length)];
+        document.getElementById('res-pass').innerText = p;
+        
+        // 強度解析
+        if(typeof zxcvbn !== 'undefined') {
+            const r = zxcvbn(p);
+            const m = document.getElementById('pass-meter');
+            m.style.width = ((r.score+1)*20) + '%';
+            m.style.background = ['#ef4444','#f97316','#eab308','#84cc16','#10b981'][r.score];
+            document.getElementById('pass-crack-time').innerText = `解読推定時間: ${r.crack_times_display.offline_slow_hashing_1e4_per_second}`;
+        }
+    }
+    // 初期実行
+    setTimeout(execPass, 500);
+
+    // 8. ハッシュ
+    async function execHash() {
+        const t = document.getElementById('val-hash').value;
+        const setH = (id, v) => document.getElementById(id).innerText = v;
+        if(!t) { setH('res-sha1',''); setH('res-sha256',''); setH('res-sha512',''); return; }
+        const buf = new TextEncoder().encode(t);
+        for(let algo of ['SHA-1', 'SHA-256', 'SHA-512']) {
+            const h = await crypto.subtle.digest(algo, buf);
+            const a = Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
+            setH(`res-${algo.toLowerCase().replace('-','')}`, a);
+        }
+    }
+
+    // 9. UUID
+    function execUUID() {
+        const c = parseInt(document.getElementById('val-uuid-cnt').value) || 1;
+        let out = "";
+        for(let i=0; i<c; i++) {
+            if(crypto && crypto.randomUUID) out += crypto.randomUUID() + "\n";
+            else out += 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c=>{let r=Math.random()*16|0,v=c=='x'?r:(r&0x3|0x8);return v.toString(16);}) + "\n";
+        }
+        document.getElementById('res-uuid').innerText = out.trim();
+    }
+
+    // 10. 環境チェッカー
+    async function execEnv() {
+        document.getElementById('res-env').style.display = 'flex';
+        document.getElementById('env-ip').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        document.getElementById('env-res').innerText = `${window.screen.width} x ${window.screen.height}`;
+        document.getElementById('env-ua').innerText = navigator.userAgent;
+        document.getElementById('env-lang').innerText = navigator.language;
+        document.getElementById('env-tz').innerText = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        try {
+            const r = await fetch('https://api.ipify.org?format=json');
+            const d = await r.json();
+            document.getElementById('env-ip').innerText = d.ip;
+        } catch(e) { document.getElementById('env-ip').innerText = '取得エラー'; }
+    }
+
+    // 11. URLパラメータ
+    function execUrlParam() {
+        const u = document.getElementById('val-urlp').value;
+        const bdy = document.getElementById('res-urlp-body');
+        document.getElementById('res-urlp-base').innerText = '';
+        if(!u.includes('?')) { bdy.innerHTML = '<tr><td colspan="2" class="text-center">パラメータがありません</td></tr>'; return; }
+        
+        try {
+            const urlObj = new URL(u.startsWith('http') ? u : 'http://dummy.com/'+u);
+            document.getElementById('res-urlp-base').innerText = urlObj.origin + urlObj.pathname;
+            let h = '';
+            urlObj.searchParams.forEach((v, k) => {
+                h += `<tr><td class="text-info fw-bold">${k}</td><td>${v}</td></tr>`;
+            });
+            bdy.innerHTML = h || '<tr><td colspan="2" class="text-center">パラメータがありません</td></tr>';
+        } catch(e) {}
+    }
+
+    // 12. Base64
+    function execB64(act) {
+        const t = document.getElementById('val-b64').value;
+        const r = document.getElementById('res-b64');
+        try {
+            if(act==='enc') r.innerText = btoa(unescape(encodeURIComponent(t)));
+            else r.innerText = decodeURIComponent(escape(atob(t)));
+        } catch(e) { r.innerHTML = '<span class="text-danger">変換エラー</span>'; }
+    }
+
+    // 13. URLエンコード
+    function execUrlEnc(act) {
+        const t = document.getElementById('val-urle').value;
+        const r = document.getElementById('res-urle');
+        try {
+            if(act==='enc') r.innerText = encodeURIComponent(t);
+            else r.innerText = decodeURIComponent(t);
+        } catch(e) { r.innerHTML = '<span class="text-danger">変換エラー</span>'; }
+    }
+
+    // 14. 進数
+    function execRadix(base) {
+        const v = document.getElementById(`val-rad-${base}`).value;
+        if(!v) return;
+        const d = parseInt(v, base);
+        if(isNaN(d)) return;
+        if(base!==10) document.getElementById('val-rad-10').value = d.toString(10);
+        if(base!==16) document.getElementById('val-rad-16').value = d.toString(16).toUpperCase();
+        if(base!==2) document.getElementById('val-rad-2').value = d.toString(2);
+        if(base!==8) document.getElementById('val-rad-8').value = d.toString(8);
+    }
+
+    // 15. UNIX時間
+    setInterval(() => document.getElementById('live-epoch').innerText = Math.floor(Date.now()/1000), 1000);
+    function execEpoch() {
+        const v = document.getElementById('val-epoch').value;
+        const r = document.getElementById('res-epoch');
+        if(!v) return r.innerText='日時が表示されます';
+        const ms = v.length <= 10 ? parseInt(v)*1000 : parseInt(v);
+        r.innerText = new Date(ms).toLocaleString('ja-JP');
+    }
+
+    // 16. 単位
+    function execUnit() {
+        const v = parseFloat(document.getElementById('val-unit').value) || 0;
+        document.getElementById('u-b').innerText = v.toLocaleString();
+        document.getElementById('u-kb').innerText = (v/1024).toLocaleString(undefined, {maximumFractionDigits:2});
+        document.getElementById('u-mb').innerText = (v/1024**2).toLocaleString(undefined, {maximumFractionDigits:2});
+        document.getElementById('u-gb').innerText = (v/1024**3).toLocaleString(undefined, {maximumFractionDigits:4});
+    }
+    execUnit();
+
+    // 17. カラー
+    function execColor(type) {
+        let hex = "";
+        if(type==='pick' || type==='hex'){
+            hex = type==='pick' ? document.getElementById('val-col-pick').value : document.getElementById('val-col-hex').value;
+            if(!/^#?[0-9A-Fa-f]{6}$/.test(hex)) return;
+            if(!hex.startsWith('#')) hex = '#' + hex;
+            const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+            document.getElementById('val-col-rgb').value = `rgb(${r}, ${g}, ${b})`;
+            document.getElementById('val-col-hex').value = hex;
+            document.getElementById('val-col-pick').value = hex;
+        } else {
+            const rgb = document.getElementById('val-col-rgb').value;
+            const m = rgb.match(/\d+/g);
+            if(!m || m.length<3) return;
+            hex = "#" + m.slice(0,3).map(x=>parseInt(x).toString(16).padStart(2,'0')).join('');
+            document.getElementById('val-col-hex').value = hex;
+            document.getElementById('val-col-pick').value = hex;
+        }
+        document.getElementById('res-col-box').style.backgroundColor = hex;
+        document.getElementById('res-col-text').innerText = hex.toUpperCase();
+    }
+
+    // 18. CSSグラデ
+    function execGrad() {
+        const c1 = document.getElementById('val-gr-1').value;
+        const c2 = document.getElementById('val-gr-2').value;
+        const deg = document.getElementById('val-gr-deg').value;
+        const css = `background: linear-gradient(${deg}deg, ${c1}, ${c2});`;
+        document.getElementById('res-gr-box').style = `height:150px; border-radius:12px; margin-bottom:15px; ${css}`;
+        document.getElementById('res-gr-code').innerText = css;
+    }
+
+    // 19. QRコード
+    let qrInst = null;
+    function execQR() {
+        const t = document.getElementById('val-qr').value.trim();
+        const w = document.getElementById('res-qr-wrap');
+        const d = document.getElementById('qr-dl-wrap');
+        if(!t) { w.style.display='none'; d.style.display='none'; return; }
+        w.style.display='inline-block'; d.style.display='block';
+        document.getElementById('res-qr').innerHTML = '';
+        qrInst = new QRCode(document.getElementById('res-qr'), { text: t, width: 200, height: 200, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+    }
+
+    // 20. メモ帳
+    function execMemo() {
+        localStorage.setItem('wm_memo', document.getElementById('val-memo').value);
+        const s = document.getElementById('memo-status');
+        s.innerText = '保存しました ' + new Date().toLocaleTimeString();
+    }
+
+
+    // ==========================================
+    // 🎮 ミニゲーム システム (10種完全移植)
+    // ==========================================
+    const gPlayArea = document.getElementById('game-play-area');
+    const cvs = document.getElementById('g-canvas'), ctx = cvs.getContext('2d');
+    let reqId, aGame = 0, audioCtx;
+
+    function closeGame() { gPlayArea.style.display='none'; aGame=0; cancelAnimationFrame(reqId); }
+
+    function playSE(type) {
+        if(!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+        o.connect(g); g.connect(audioCtx.destination);
+        if(type==='pop'){ o.type='sine'; o.frequency.setValueAtTime(600,t); o.frequency.exponentialRampToValueAtTime(300,t+0.1); g.gain.setValueAtTime(0.3,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.1); o.start(t); o.stop(t+0.1); }
+        if(type==='catch'){ o.type='sine'; o.frequency.setValueAtTime(880,t); o.frequency.setValueAtTime(1100,t+0.1); g.gain.setValueAtTime(0.1,t); g.gain.linearRampToValueAtTime(0,t+0.2); o.start(t); o.stop(t+0.2); }
+        if(type==='hit'){ o.type='square'; o.frequency.setValueAtTime(300,t); g.gain.setValueAtTime(0.1,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.05); o.start(t); o.stop(t+0.05); }
+        if(type==='spark'){ o.type='sine'; o.frequency.setValueAtTime(1000+Math.random()*1000,t); g.gain.setValueAtTime(0.02,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.1); o.start(t); o.stop(t+0.1); }
+        if(type==='burst'){ o.type='sawtooth'; o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(20,t+0.3); g.gain.setValueAtTime(0.3,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.3); o.start(t); o.stop(t+0.3); }
+        if(type==='chime'){ o.type='triangle'; o.frequency.setValueAtTime(1200,t); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.5,t+0.05); g.gain.exponentialRampToValueAtTime(0.01,t+1.5); o.start(t); o.stop(t+1.5); }
+    }
+    function playChime(f) {
+        if(!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type='sine'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.3, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+1.5);
+        o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+1.5);
+    }
+
+    function playGame(n) {
+        gPlayArea.style.display='flex'; aGame=n; cancelAnimationFrame(reqId);
+        document.getElementById('g1-ui').style.display='none'; cvs.style.display='none'; document.getElementById('canvas-score').style.display='none'; document.getElementById('g5-ui').style.display='none'; document.getElementById('g8-ui').style.display='none';
+        cvs.onmousedown=null; cvs.onmousemove=null; cvs.onmouseup=null; cvs.onmouseleave=null; cvs.ontouchstart=null; cvs.ontouchmove=null; cvs.ontouchend=null; cvs.ontouchcancel=null; document.onkeydown=null;
+        
+        const titles = ["", "無限プチプチ", "禅フロー", "スターキャッチ", "癒やしのチャイム", "深呼吸ガイド", "ネオンブレイク", "ネオンスネーク", "メモリーマッチ", "グローポン", "パーティクル爆発"];
+        document.getElementById('g-title').innerText = titles[n];
+
+        // 描画サイズアジャスト
+        setTimeout(() => {
+            cvs.width = cvs.clientWidth; cvs.height = cvs.clientHeight;
+            
+            if(n===1){ document.getElementById('g1-ui').style.display='flex'; let sc=0; document.getElementById('pop-score').innerText=sc; const gr=document.getElementById('pop-grid'); gr.innerHTML=''; for(let i=0;i<30;i++){ let b=document.createElement('div'); b.className='bubble-btn'; b.onclick=()=>{if(!b.classList.contains('popped')){b.classList.add('popped');sc++;document.getElementById('pop-score').innerText=sc;playSE('pop');if(navigator.vibrate)navigator.vibrate(15);setTimeout(()=>b.classList.remove('popped'),2000);}}; gr.appendChild(b); } }
+            else if(n===2){ cvs.style.display='block'; let p=[]; const addP=(x,y)=>{for(let i=0;i<6;i++)p.push({x,y,vx:(Math.random()-0.5)*5,vy:(Math.random()-0.5)*5,l:1,c:`hsl(${200+Math.random()*100},90%,60%)`}); if(Math.random()<0.1)playSE('spark');}; cvs.onmousemove=e=>addP(e.offsetX,e.offsetY); cvs.ontouchmove=e=>addP(e.touches[0].clientX,e.touches[0].clientY); function loop(){ ctx.fillStyle='rgba(2,6,23,0.15)'; ctx.fillRect(0,0,cvs.width,cvs.height); p.forEach((i,x)=>{i.x+=i.vx;i.y+=i.vy;i.l-=0.01;ctx.fillStyle=i.c;ctx.globalAlpha=Math.max(0,i.l);ctx.beginPath();ctx.arc(i.x,i.y,4,0,Math.PI*2);ctx.fill();if(i.l<=0)p.splice(x,1);}); ctx.globalAlpha=1; reqId=requestAnimationFrame(loop); } loop(); }
+            else if(n===3){ cvs.style.display='block'; document.getElementById('canvas-score').style.display='block'; let s=0, st=[], pad={w:100,h:15,x:cvs.width/2-50}; document.getElementById('c-score').innerText=s; document.getElementById('canvas-score').style.color='#fde047'; cvs.onmousemove=e=>pad.x=e.offsetX-pad.w/2; cvs.ontouchmove=e=>pad.x=e.touches[0].clientX-pad.w/2; function loop(){ ctx.clearRect(0,0,cvs.width,cvs.height); if(Math.random()<0.05)st.push({x:Math.random()*(cvs.width-20)+10,y:-10,v:3+Math.random()*3}); ctx.fillStyle='#a855f7'; ctx.fillRect(pad.x,cvs.height-40,pad.w,pad.h); st.forEach((k,i)=>{k.y+=k.v;ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(k.x,k.y,6,0,Math.PI*2);ctx.fill();if(k.y>cvs.height-40&&k.y<cvs.height-25&&k.x>pad.x&&k.x<pad.x+pad.w){s++;document.getElementById('c-score').innerText=s;st.splice(i,1);playSE('catch');}else if(k.y>cvs.height)st.splice(i,1);}); reqId=requestAnimationFrame(loop); } loop(); }
+            else if(n===4){ cvs.style.display='block'; let rp=[]; const sc=[261.63,293.66,329.63,392.00,440.00,523.25,587.33,659.25]; const tap=(x,y)=>{rp.push({x,y,r:0,a:1}); playChime(sc[Math.floor(Math.random()*sc.length)]);}; cvs.onmousedown=e=>tap(e.offsetX,e.offsetY); cvs.ontouchstart=e=>{e.preventDefault(); const r=cvs.getBoundingClientRect(); tap(e.touches[0].clientX-r.left, e.touches[0].clientY-r.top);}; function loop(){ ctx.clearRect(0,0,cvs.width,cvs.height); rp.forEach((r,i)=>{r.r+=2;r.a-=0.015;ctx.strokeStyle=`rgba(96,165,250,${Math.max(0,r.a)})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.stroke();if(r.a<=0)rp.splice(i,1);}); reqId=requestAnimationFrame(loop); } loop(); }
+            else if(n===5){ document.getElementById('g5-ui').style.display='flex'; const c=document.getElementById('breathe-circle'), t=document.getElementById('breathe-text'); let st=0; function br(){ if(aGame!==5)return; if(st===0){c.style.transform='scale(1.8)';t.innerText='ゆっくり吸って...';t.style.opacity=1;st=1;playChime(329.6);setTimeout(br,4000);}else if(st===1){t.innerText='止めて...';st=2;setTimeout(br,2000);}else{c.style.transform='scale(1)';t.innerText='ゆっくり吐いて...';st=0;playChime(261.6);setTimeout(br,4000);} } setTimeout(br,500); }
+            else if(n===6){ cvs.style.display='block'; document.getElementById('canvas-score').style.display='block'; let s=0, pad={w:80,h:12,x:cvs.width/2-40}, bl={x:cvs.width/2,y:cvs.height-50,vx:4,vy:-4,r:6}, bks=[]; const r=5,c=Math.floor(cvs.width/50),bw=(cvs.width-40)/c,bh=20; document.getElementById('c-score').innerText=s; document.getElementById('canvas-score').style.color='#f87171'; for(let i=0;i<r;i++)for(let j=0;j<c;j++)bks.push({x:20+j*bw,y:40+i*(bh+10),st:1,c:`hsl(${300+i*15},80%,60%)`}); cvs.onmousemove=e=>pad.x=e.offsetX-pad.w/2; cvs.ontouchmove=e=>pad.x=e.touches[0].clientX-pad.w/2; function loop(){ ctx.fillStyle='rgba(2,6,23,0.3)'; ctx.fillRect(0,0,cvs.width,cvs.height); ctx.fillStyle='#3b82f6'; ctx.fillRect(pad.x,cvs.height-30,pad.w,pad.h); bl.x+=bl.vx; bl.y+=bl.vy; if(bl.x<bl.r||bl.x>cvs.width-bl.r){bl.vx*=-1;playSE('hit');} if(bl.y<bl.r){bl.vy*=-1;playSE('hit');} if(bl.y>cvs.height-30-bl.r&&bl.y<cvs.height-30&&bl.x>pad.x&&bl.x<pad.x+pad.w){bl.vy=-Math.abs(bl.vy);bl.vx=(bl.x-(pad.x+pad.w/2))*0.15;playSE('hit');} bks.forEach(b=>{if(b.st&&bl.x>b.x&&bl.x<b.x+bw-2&&bl.y>b.y&&bl.y<b.y+bh){b.st=0;bl.vy*=-1;s+=10;document.getElementById('c-score').innerText=s;playSE('pop');} if(b.st){ctx.fillStyle=b.c;ctx.fillRect(b.x,b.y,bw-2,bh);}}); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(bl.x,bl.y,bl.r,0,Math.PI*2); ctx.fill(); if(bl.y<cvs.height+50)reqId=requestAnimationFrame(loop); } loop(); }
+            else if(n===7){ cvs.style.display='block'; document.getElementById('canvas-score').style.display='block'; let s=0, sn=[{x:10,y:10}], f={x:15,y:15}, dx=1, dy=0, sz=15, fr=0; document.getElementById('c-score').innerText=s; document.getElementById('canvas-score').style.color='#34d399'; document.onkeydown = e => { if(e.key==='ArrowUp'&&dy===0){dx=0;dy=-1;} if(e.key==='ArrowDown'&&dy===0){dx=0;dy=1;} if(e.key==='ArrowLeft'&&dx===0){dx=-1;dy=0;} if(e.key==='ArrowRight'&&dx===0){dx=1;dy=0;} }; let tsX, tsY; cvs.ontouchstart = e => { tsX = e.touches[0].clientX; tsY = e.touches[0].clientY; e.preventDefault(); }; cvs.ontouchmove = e => { e.preventDefault(); if(!tsX || !tsY) return; let teX = e.touches[0].clientX, teY = e.touches[0].clientY, xd = tsX-teX, yd = tsY-teY; if(Math.abs(xd) > Math.abs(yd)) { if(xd>0 && dx===0){dx=-1;dy=0;} else if(xd<0 && dx===0){dx=1;dy=0;} } else { if(yd>0 && dy===0){dx=0;dy=-1;} else if(yd<0 && dy===0){dx=0;dy=1;} } tsX = null; tsY = null; }; function loop(){ reqId=requestAnimationFrame(loop); if(++fr<6)return; fr=0; let h = {x:sn[0].x+dx, y:sn[0].y+dy}; if(h.x<0) h.x=Math.floor(cvs.width/sz); if(h.x>cvs.width/sz) h.x=0; if(h.y<0) h.y=Math.floor(cvs.height/sz); if(h.y>cvs.height/sz) h.y=0; sn.unshift(h); if(h.x===f.x && h.y===f.y){ f={x:Math.floor(Math.random()*(cvs.width/sz)), y:Math.floor(Math.random()*(cvs.height/sz))}; s+=10; document.getElementById('c-score').innerText=s; playSE('pop'); } else { sn.pop(); } ctx.fillStyle='rgba(2,6,23,0.3)'; ctx.fillRect(0,0,cvs.width,cvs.height); ctx.fillStyle='#34d399'; ctx.fillRect(f.x*sz, f.y*sz, sz-2, sz-2); ctx.fillStyle='#60a5fa'; sn.forEach(b => ctx.fillRect(b.x*sz, b.y*sz, sz-2, sz-2)); } loop(); }
+            else if(n===8){ document.getElementById('g8-ui').style.display='flex'; const gr = document.getElementById('mem-grid'); gr.innerHTML = ''; const ic = ['🍎','🍇','🍒','🍉','🍋','🥝','🍓','🍍']; let c=[...ic,...ic].sort(()=>Math.random()-0.5), f1=null, f2=null, lk=false; c.forEach(i => { let cd = document.createElement('div'); cd.className = 'mem-card'; cd.dataset.i = i; cd.onclick = () => { if(lk || cd.classList.contains('flipped')) return; cd.classList.add('flipped'); cd.innerText = i; playSE('pop'); if(!f1) f1=cd; else { f2=cd; lk=true; if(f1.dataset.i === f2.dataset.i){ playSE('chime'); f1=null; f2=null; lk=false; } else { setTimeout(()=>{ f1.classList.remove('flipped'); f1.innerText=''; f2.classList.remove('flipped'); f2.innerText=''; f1=null; f2=null; lk=false; }, 800); } } }; gr.appendChild(cd); }); }
+            else if(n===9){ cvs.style.display='block'; document.getElementById('canvas-score').style.display='block'; let p1={y:cvs.height/2-30, s:0}, p2={y:cvs.height/2-30, s:0}, bl={x:cvs.width/2, y:cvs.height/2, dx:5, dy:5, r:6}; document.getElementById('c-score').innerText="0 - 0"; document.getElementById('canvas-score').style.color='#e879f9'; document.getElementById('canvas-score').style.width='100%'; document.getElementById('canvas-score').style.textAlign='center'; document.getElementById('canvas-score').style.left='0'; cvs.onmousemove = e => p1.y = e.offsetY - 30; cvs.ontouchmove = e => { e.preventDefault(); const r=cvs.getBoundingClientRect(); p1.y = e.touches[0].clientY - r.top - 30; }; function loop(){ ctx.fillStyle='rgba(2,6,23,0.3)'; ctx.fillRect(0,0,cvs.width,cvs.height); p2.y += (bl.y - (p2.y + 30)) * 0.08; bl.x += bl.dx; bl.y += bl.dy; if(bl.y<0 || bl.y>cvs.height) bl.dy*=-1; if(bl.x<20 && bl.y>p1.y && bl.y<p1.y+60) { bl.dx*=-1; bl.x=20; playSE('hit'); } if(bl.x>cvs.width-20 && bl.y>p2.y && bl.y<p2.y+60) { bl.dx*=-1; bl.x=cvs.width-20; playSE('hit'); } if(bl.x<0) { p2.s++; bl.x=cvs.width/2; bl.y=cvs.height/2; bl.dx=5; document.getElementById('c-score').innerText=`${p1.s} - ${p2.s}`; playSE('pop'); } if(bl.x>cvs.width) { p1.s++; bl.x=cvs.width/2; bl.y=cvs.height/2; bl.dx=-5; document.getElementById('c-score').innerText=`${p1.s} - ${p2.s}`; playSE('pop'); } ctx.fillStyle='#fff'; ctx.fillRect(10, p1.y, 10, 60); ctx.fillRect(cvs.width-20, p2.y, 10, 60); ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.r, 0, Math.PI*2); ctx.fill(); reqId=requestAnimationFrame(loop); } loop(); }
+            else if(n===10){ cvs.style.display='block'; let p=[], isPress=false, mx=cvs.width/2, my=cvs.height/2; const startP = (x,y) => { isPress=true; mx=x; my=y; playSE('burst'); }; const moveP = (x,y) => { if(isPress){ mx=x; my=y; } }; const stopP = () => { isPress=false; }; cvs.onmousedown = e => startP(e.offsetX, e.offsetY); cvs.onmousemove = e => moveP(e.offsetX, e.offsetY); cvs.onmouseup = stopP; cvs.onmouseleave = stopP; cvs.ontouchstart = e => { e.preventDefault(); const r=cvs.getBoundingClientRect(); startP(e.touches[0].clientX-r.left, e.touches[0].clientY-r.top); }; cvs.ontouchmove = e => { e.preventDefault(); const r=cvs.getBoundingClientRect(); moveP(e.touches[0].clientX-r.left, e.touches[0].clientY-r.top); }; cvs.ontouchend = stopP; cvs.ontouchcancel = stopP; function loop(){ ctx.fillStyle='rgba(2,6,23,0.2)'; ctx.fillRect(0,0,cvs.width,cvs.height); if(isPress) { for(let i=0; i<8; i++){ p.push({ x: mx, y: my, vx: (Math.random()-0.5)*15, vy: (Math.random()-0.5)*15, l: 1.0, c: Math.random()>0.5 ? '#f43f5e' : '#a855f7' }); } if(Math.random()<0.1) playSE('spark'); } for(let i=p.length-1; i>=0; i--){ p[i].x += p[i].vx; p[i].y += p[i].vy; p[i].l -= 0.02; if(p[i].l <= 0) { p.splice(i,1); continue; } ctx.fillStyle = p[i].c; ctx.globalAlpha = p[i].l; ctx.beginPath(); ctx.arc(p[i].x, p[i].y, Math.random()*3+2, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1.0; } reqId=requestAnimationFrame(loop); } loop(); }
+        }, 100);
+    }
+</script>
+</body>
+</html>
